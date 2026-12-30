@@ -1386,7 +1386,6 @@ jobs:
       always() &&
       needs.prepare.outputs.should_run == 'true' &&
       needs.prepare.result == 'success' &&
-      needs.prepare.outputs.lynx_signing_ready == 'true' &&
       needs.resolve-ffmpeg-assets.result == 'success' &&
       needs.build-binaries.result == 'success'
     runs-on: ubuntu-latest
@@ -1406,59 +1405,6 @@ jobs:
           pattern: binary-*
           path: release-files
           merge-multiple: true
-
-
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '22.18.0'
-      - uses: pnpm/action-setup@v4
-        with:
-          version: 11.15.1
-          package_json_file: lynx-release-source/package.json
-      
-      - name: Generate Bundle manifests
-        env:
-          VERSION: ${{ needs.prepare.outputs.version }}
-          BUILD_TIME: ${{ needs.prepare.outputs.build_time }}
-          BACKEND_SHA: ${{ needs.prepare.outputs.backend_sha }}
-          FLUTTER_SHA: ${{ needs.prepare.outputs.flutter_sha }}
-          LYNX_SHA: ${{ needs.prepare.outputs.lynx_sha }}
-          FFMPEG_RELEASE_TAG: ${{ needs.resolve-ffmpeg-assets.outputs.release_tag }}
-          FFMPEG_SOURCE_COMMIT: ${{ needs.resolve-ffmpeg-assets.outputs.source_commit }}
-          FFMPEG_MANIFEST_SHA256: ${{ needs.resolve-ffmpeg-assets.outputs.manifest_sha256 }}
-          
-        run: |
-          if [ -f release-files/lynx-native-host.json ] && [ -f release-files/songloft-lynx-main.lynx.bundle ]; then
-            mkdir -p "$RUNNER_TEMP/lynx-bundle-release" "$RUNNER_TEMP/lynx-bundle-source"
-            cp release-files/songloft-lynx-bundled-* "$RUNNER_TEMP/lynx-bundle-release/"
-            cp release-files/lynx-bundle-source.json "$RUNNER_TEMP/lynx-bundle-release/version.json"
-            cp release-files/songloft-lynx-main.lynx.bundle "$RUNNER_TEMP/lynx-bundle-source/main.lynx.bundle"
-            node lynx-release-source/scripts/finalize-release.mjs \
-              "$RUNNER_TEMP/lynx-bundle-release" \
-              "$RUNNER_TEMP/lynx-bundle-source/main.lynx.bundle" \
-              release-files/lynx-native-host.json
-            cp "$RUNNER_TEMP/lynx-bundle-release/version.json" release-files/bundle-lynx-version.json
-            if [[ -f "$RUNNER_TEMP/lynx-bundle-release/version.json.sig" ]]; then
-              cp "$RUNNER_TEMP/lynx-bundle-release/version.json.sig" release-files/bundle-lynx-version.json.sig
-            else
-              rm release-files/songloft-lynx-main.lynx.bundle
-            fi
-          fi
-          cat > "$RUNNER_TEMP/bundle-metadata.json" <<EOF
-          {
-            "version": "${VERSION}",
-            "build_time": "${BUILD_TIME}",
-            "backend_sha": "${BACKEND_SHA}",
-            "flutter_sha": "${FLUTTER_SHA}",
-            "lynx_sha": "${LYNX_SHA}",
-            "ffmpeg_release_tag": "${FFMPEG_RELEASE_TAG}",
-            "ffmpeg_source_commit": "${FFMPEG_SOURCE_COMMIT}",
-            "ffmpeg_manifest_sha256": "${FFMPEG_MANIFEST_SHA256}"
-          }
-          EOF
-          node scripts/generate-bundle-manifests.mjs release-files "$RUNNER_TEMP/bundle-metadata.json"
-          rm -f release-files/bundle-manifest-*.json release-files/bundle-backend-manifest-*.json \
-            release-files/lynx-bundle-source.json release-files/lynx-native-host.json
 
       - name: Generate checksums
         run: |
@@ -1483,19 +1429,6 @@ jobs:
           IS_PRERELEASE: ${{ needs.prepare.outputs.is_prerelease }}
           RELEASE_TAG: ${{ needs.prepare.outputs.release_tag }}
         run: |
-          # JSON 字符串通过带引号的 heredoc 写入文件，避免 shell 展开和环境变量长度限制。
-          python3 -c 'import json, sys; from pathlib import Path; Path(sys.argv[1]).write_text(json.load(sys.stdin) or "", encoding="utf-8")' "$RUNNER_TEMP/changelog.md" <<'CHANGELOG_JSON'
-          ${{ toJSON(steps.changelog.outputs.changes) }}
-          CHANGELOG_JSON
-          NOTES_FILE="$RUNNER_TEMP/release-notes.md"
-          printf 'Songloft %s\n\n' "$VERSION" > "$NOTES_FILE"
-          cat .github/release-notes.md >> "$NOTES_FILE"
-          # 用文件传给 gh，保留 Markdown 并支持长 changelog。
-          if [ -s "$RUNNER_TEMP/changelog.md" ]; then
-            printf '\n## 更新记录 / Changelog\n\n' >> "$NOTES_FILE"
-            cat "$RUNNER_TEMP/changelog.md" >> "$NOTES_FILE"
-            printf '\n' >> "$NOTES_FILE"
-          fi
           cd release-files
 
           # 收集所有文件
@@ -1513,7 +1446,6 @@ jobs:
             gh release create "${RELEASE_TAG}" \
               --repo "${{ env.RELEASE_REPO }}" \
               --title "${RELEASE_TITLE}" \
-              --notes-file "${NOTES_FILE}" \
               --prerelease \
               --draft \
               "${FILES[@]}"
@@ -1522,7 +1454,6 @@ jobs:
             gh release create "${RELEASE_TAG}" \
               --repo "${{ env.RELEASE_REPO }}" \
               --title "${RELEASE_TITLE}" \
-              --notes-file "${NOTES_FILE}" \
               --latest \
               --draft \
               "${FILES[@]}"
