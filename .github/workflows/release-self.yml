@@ -1008,12 +1008,6 @@ jobs:
     name: Build Flutter Windows Bundle
     needs: [prepare, quality, resolve-ffmpeg-assets]
     if: false
-    # if: >-
-      needs.prepare.outputs.should_run == 'true' &&
-      !(github.repository == 'songloft-org/songloft' &&
-        github.ref == 'refs/heads/main' &&
-        vars.SONGLOFT_WINDOWS_RUNNER_FALLBACK == 'true' &&
-        vars.SONGLOFT_WINDOWS_DISPATCHER_ACTOR_ID != '')
     permissions:
       actions: read
       contents: read
@@ -1029,12 +1023,6 @@ jobs:
     name: Dispatch Flutter Windows Bundle
     needs: [prepare, quality, resolve-ffmpeg-assets]
     if: false
-    # if: >-
-      needs.prepare.outputs.should_run == 'true' &&
-      github.repository == 'songloft-org/songloft' &&
-      github.ref == 'refs/heads/main' &&
-      vars.SONGLOFT_WINDOWS_RUNNER_FALLBACK == 'true' &&
-      vars.SONGLOFT_WINDOWS_DISPATCHER_ACTOR_ID != ''
     runs-on: ubuntu-latest
     timeout-minutes: 70
     permissions:
