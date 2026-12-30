@@ -13,6 +13,12 @@ on:
       # 加载项不参与后端构建，bump 它的指针不该触发一整轮 dev release。
       - "integrations/home-assistant"
   workflow_dispatch: # 手动触发同样走 dev 路径
+    inputs:
+      version:
+        description: 'Version for this release'
+        type: string
+        default: 'v2.13.17'
+        required: true
 
 # 按通道分锁：tag（正式版）与 dev（main push / 手动触发）各自串行，互不阻塞。
 # 同通道内仍串行，避免共享出口 IP 在短时间内并发查询大量 manifest 而触发
@@ -96,12 +102,12 @@ jobs:
             IS_PRERELEASE="false"
             RELEASE_TITLE="Release ${VERSION}"
           else
-            # workflow_dispatch（任意分支触发）：开发版统一用 dev 标识
-            VERSION="dev"
-            VERSION_TAG="dev"
-            IS_PRERELEASE="true"
+            # workflow_dispatch（任意分支触发）：开发版统一用 自定义tag 标识
+            VERSION=${{ inputs.version }}
+            VERSION_TAG="${VERSION#v}"
+            IS_PRERELEASE="false"
             TIMESTAMP=$(date -u '+%Y-%m-%d %H:%M:%S')
-            RELEASE_TITLE="Development Build dev from ${{ github.ref_name }} (${TIMESTAMP} UTC)"
+            RELEASE_TITLE="Release ${VERSION}"
           fi
           BUILD_TIME=$(date -u '+%Y-%m-%d_%H:%M:%S')
           GIT_COMMIT=$(git rev-parse HEAD 2>/dev/null || echo "unknown")
