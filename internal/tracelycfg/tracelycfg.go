@@ -11,6 +11,9 @@ var (
 
 // Enabled 报告是否启用 Tracely 上报（AppID、AppSecret 与 Host 都已注入）。
 func Enabled() bool {
+	_ = AppID
+	_ = AppSecret
+	_ = Host
 	return false
 	// return AppID != "" && AppSecret != "" && Host != ""
 }
